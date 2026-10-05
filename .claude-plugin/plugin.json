@@ -1,6 +1,6 @@
 {
   "name": "signal-room",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Answers any question about Signal Room (Seedtag's dashboard) in plain business language — how metrics are calculated, live values and trends, different cuts, which page data lives on, and data not shown on any page — by reading the live Code.js/index.html mirror and the signalroom cache in BigQuery, falling back to raw BigQuery only as a gated last resort.",
   "author": {
     "name": "Seedtag Analytics"
