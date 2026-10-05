@@ -169,8 +169,8 @@ If the resource's row is missing entirely, or its `generated_at` looks stale
 for how often that resource should refresh, **say so explicitly and ask the
 user whether they want you to fall back to a fresh query** — don't silently
 fall back on your own judgment. A missing/stale cache row is itself useful
-information (it may mean [Code.js:1951](Code.js:1951)'s `pushSignalRoomCache_`
-hook hasn't run yet or is failing) — but say it in plain language (Step 5),
+information (it may mean the `pushSignalRoomCache_` hook in Code.js hasn't run yet
+or is failing) — but say it in plain language (Step 5),
 not as a pointer to that line.
 
 Signal Room refreshes once daily, early morning, plus an hourly rollup for
