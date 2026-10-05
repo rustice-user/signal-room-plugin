@@ -15,7 +15,7 @@ description: >
   field glossary first, not guessed field names; raw BigQuery is an
   explicit last resort. Plain business language by default — see Step 5.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 # Signal Room Q&A
@@ -69,6 +69,7 @@ regex, with a little context on either side so the hit is readable:
 SELECT file, line_no, text
 FROM `sfsnapshots.signalroom.source`
 WHERE REGEXP_CONTAINS(text, r'(?i)forecast_formula')
+  AND LENGTH(text) < 400   -- skips the multi-thousand-char `note` literals
 ORDER BY file, line_no
 LIMIT 60
 ```
@@ -128,12 +129,33 @@ that says "not shown on any page" but the user says they see it somewhere),
 trust Step 2 (the live code) over this table and mention the discrepancy so
 it can get fixed here later.
 
-Fetch it:
+Fetch it — **never `SELECT payload` whole.** Payloads run to several MB
+(`curation` ~2 MB, `teamAgency` more) and overflow the connector's output.
+Bootstrap with the glossary and the key list, then project only the
+sub-objects you need:
 ```sql
-SELECT payload, generated_at FROM `sfsnapshots.signalroom.cache`
-WHERE resource = 'gmf'
-QUALIFY ROW_NUMBER() OVER (PARTITION BY resource ORDER BY generated_at DESC) = 1
+WITH latest AS (
+  SELECT PARSE_JSON(payload, wide_number_mode => 'round') AS j, generated_at
+  FROM `sfsnapshots.signalroom.cache`
+  WHERE resource = 'gmf'
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY resource ORDER BY generated_at DESC) = 1
+)
+SELECT generated_at, JSON_VALUE(j.note) AS note, JSON_KEYS(j, 1) AS top_keys
+FROM latest
 ```
+- `$.note`, `$.scope`, `$.freshness` and `JSON_KEYS(j, 1)` are the sanctioned
+  bootstrap paths — every resource has them. Everything else you reference
+  must come from `note` or from that key list, never guessed.
+- `wide_number_mode => 'round'` is required: plain `PARSE_JSON` fails on
+  these payloads ("cannot round-trip through string representation"). That
+  error does NOT mean the cache is broken.
+- Dynamic paths (`JSON_QUERY(j, CONCAT(...))`) are rejected by BigQuery; to
+  walk an object keyed by ids use the subscript form with `JSON_KEYS`, e.g.
+  `SELECT k, j.monthlyAll[k] FROM latest, UNNEST(JSON_KEYS(j.monthlyAll, 1)) k`.
+- Each query that touches `payload` scans the whole table (≈3 GB billed).
+  Do the bootstrap and the projection in as few queries as you can; don't
+  re-fetch the row per field.
+
 For trend/"why did it change," pull the last several rows for that resource
 ordered by `generated_at` and compare fields across them, not just the latest.
 
@@ -141,8 +163,13 @@ ordered by `generated_at` and compare fields across them, not just the latest.
 resource carries its own embedded field-by-field glossary in a `note` string
 — units/currency, what each field means, which toggles/filters apply, known
 caveats. This is the authoritative definition, not a guess from a field's
-name: pull `payload` as a plain string, read `note` in full, and use it to
-interpret every other field you reference. Only fall back to inferring a
+name: read `note` in full (via `JSON_VALUE(j.note)` as above) and use it to
+interpret every other field you reference. The same `note` text is the
+literal in the resource's `get*Data_` function in Code.js, so reading it
+from the source table is an acceptable fallback — it's the live definition.
+If the code's `published_at` is newer than the cache row's `generated_at`,
+the cached numbers were built by the previous deploy's code; say so when
+the two could differ. Only fall back to inferring a
 field's meaning from its name if `note` is missing or doesn't cover that
 field — and say so if you're doing that, since it's a guess, not a fact.
 **Never write `JSON_EXTRACT`/`JSON_VALUE` with a guessed path** — a wrong
