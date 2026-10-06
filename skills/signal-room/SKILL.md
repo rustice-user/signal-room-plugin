@@ -13,7 +13,7 @@ description: >
   resource's field glossary first; raw BigQuery is a gated last resort. Plain
   business language by default.
 metadata:
-  version: "0.7.2"
+  version: "0.7.3"
 ---
 
 # Signal Room Q&A
@@ -96,6 +96,40 @@ question to a resource first, and tell the user the real page (Step 5):
 | Meeting Intelligence / Market Signals (keyword-mined themes, sentiment trend, YTD-only activity rollups) | `meetings` | Meeting Intelligence, Market Signals, Meeting Activity |
 | Adoption / usage / logins | `usage` | Usage & Adoption (Admin) |
 | Who touches an advertiser (account/seller/agency) | `accountsignals` | Advertiser Search (Account Planning) |
+| CTV Tracker — managed-forecast view of CTV only | `ctvtracker` | CTV Tracker (GTM performance) |
+| Revenue Share deals — what Seedtag keeps of client spend | `revshare` | Agency Revenue / Forecast → Revenue Share |
+| Seedtag 2.0 ML benchmark | `seedtag2` | Forecast → Seedtag 2.0 sub-tab |
+| Quarter pacing (day-N-of-quarter progress) | `pacing` | Forecast → Pacing sub-tab |
+| Bookings momentum | `bookings` | Forecast → Bookings momentum sub-tab |
+| Deal size distribution | `dealsize` | Forecast → Deal size sub-tab |
+| Q4 Planning Console (quota/plan numbers, read side) | `q4book` | Q4 Planning Console |
+| FY27 Annual Planning reference book (what plans are measured against) | `fy27book` | Annual Plan Book and its sibling FY27 pages |
+
+**Not available through the plugin, by design:** `day1Capacity` (Day-1 Closing
+Capacity) is gated `isAdmin_()`-only inside Signal Room itself. No view for it
+exists in `signalroom_plugin`, on purpose — exposing it would hand every
+plugin user something only Signal Room admins can see in the app. If asked
+about it, say it's an admin-only view inside Signal Room and point the user
+there, rather than trying any workaround.
+
+**`ctvTracker`'s cache entries carry no `note` field** (confirmed by reading
+the source directly) — every other resource's glossary is authoritative, this
+one genuinely has no field documentation anywhere. Infer field meanings from
+the key names and the `source` table's `getCtvTrackerData`/`refreshCtvTracker`
+functions if asked about it, say explicitly that you're inferring rather than
+reading a documented glossary, and mention to the user that this resource is
+missing its field notes (whoever maintains Signal Room should add one).
+
+**`teamagency`'s BigQuery mirror has been failing every run since at least
+2026-09-22** (its slimmed payload is ~8.5 MB, over BigQuery's 5 MB streaming-
+insert cap — `refreshErrors` on every recent run says so explicitly). The live
+Signal Room page itself is unaffected since it reads a different, direct
+cache, but `teamagency_latest`/`_recent` here are stale by however long this
+has been broken. The existing staleness rule below (>~36h → ask before using
+it) already protects against silently reporting these numbers as current —
+just don't be surprised the staleness check fires on `teamagency` far more
+than on other resources, and say plainly that the underlying mirror job has
+been down this long if asked, rather than assuming it's a one-off blip.
 
 **A "meetings by seller/month/quarter" question is `teamagency`, not `meetings`.**
 The `meetings` resource's `act_sellers`/`act_trend` are YTD-only, pre-aggregated,
