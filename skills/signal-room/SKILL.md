@@ -13,7 +13,7 @@ description: >
   resource's field glossary first; raw BigQuery is a gated last resort. Plain
   business language by default.
 metadata:
-  version: "0.7.3"
+  version: "0.7.4"
 ---
 
 # Signal Room Q&A
@@ -203,6 +203,25 @@ Only when ALL are true: (1) you checked every plausible resource in Step 3 and
 can name what each held; (2) the metric or cut isn't in any payload at any
 nesting; (3) the code confirms you're not just missing the name; (4) the user
 confirmed a fresh query if the cache was stale or missing.
+
+**Tables you may reach this way:** `sfsnapshots.sfsnapshots.{Opportunity,
+Opportunity_Daily_Budget__c, Opportunity_Monthly_Budget_Split__c, Account,
+Meeting__c, Churn_Event__c, Weekly_Forecast_Snapshot,
+Weekly_Forecast_Snapshot_clean, gmf_closed_snapshot, gmf_call_reason,
+v_gmf_cm_call_history, v_finance_cm_call_weekly, meeting_signals}` and
+`sfsnapshots.sfsnapshots_salesforce_live.{Account, Opportunity,
+Opportunity_Daily_Budget__c, Opportunity_Monthly_Budget_Split__c,
+Opportunity_Monthly_Budget__c, product_lines}` — the core Salesforce objects
+plus CM-call snapshots. **Everything else in those two datasets is
+deliberately NOT granted** — most pointedly `finance_pnl_managed_closed` /
+`finance_pnl_segmented` (company P&L actuals), `ST_Target__c` /
+`ST_TargetBreakdown__c` (individual sellers' quotas), `fy27_*` (unapproved
+Annual Planning scenarios), and `User` (the Salesforce employee record). If a
+question seems to need one of those, say plainly you don't have access to it
+and that it's an intentional restriction — don't go looking for another path
+to the same data (e.g. joining through a table you do have to reconstruct a
+quota or a P&L figure), and don't suggest the user ask for broader access
+either; direct them to Gabriel Rustice only if they explicitly ask why.
 
 When you do: read [references/bigquery-metric-rules.md](references/bigquery-metric-rules.md)
 first and follow its dedup/join/attribution rules exactly (internal reference
