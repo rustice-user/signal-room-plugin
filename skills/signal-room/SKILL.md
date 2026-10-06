@@ -13,7 +13,7 @@ description: >
   resource's field glossary first; raw BigQuery is a gated last resort. Plain
   business language by default.
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
 ---
 
 # Signal Room Q&A
@@ -87,17 +87,39 @@ question to a resource first, and tell the user the real page (Step 5):
 | Question is about... | view prefix | Where it lives |
 |---|---|---|
 | US / managed forecast, GMF, by market/region/quarter | `gmf` | Global Managed Forecast (GTM performance) |
-| Pipeline, closed, delivered, weighted pipeline by team/pod/holdco/agency/advertiser | `teamagency` | No page — cache only |
+| Pipeline, closed, delivered, weighted pipeline by team/pod/holdco/agency/advertiser | `teamagency` | Market Forecast / "Market Deep-Dive" (GTM performance) |
+| **Meeting counts by seller/pod/month-or-quarter, with type/tier/sentiment/holdco/opportunity-linked slicers** | `teamagency` — see `payload.meetingActivity`, NOT `meetings` | Market Forecast's "Meetings" tab (the "Market Deep-Dive") |
 | Curation Tracker / Delivery | `curation` | Curation Tracker (GTM performance) |
 | CTV SPIFF leaderboard | `ctv` | CTV Q3 Leaderboard (Sales incentives) |
 | CTV SPIFF seller drill-down | `ctvdetail` | Same page, on drill-down |
 | Proposal Insights | `proposals` | Proposal Insights (GTM performance) |
-| Meeting Intelligence / Market Signals / Activity | `meetings` | Meeting Intelligence, Market Signals, Meeting Activity |
+| Meeting Intelligence / Market Signals (keyword-mined themes, sentiment trend, YTD-only activity rollups) | `meetings` | Meeting Intelligence, Market Signals, Meeting Activity |
 | Adoption / usage / logins | `usage` | Usage & Adoption (Admin) |
 | Who touches an advertiser (account/seller/agency) | `accountsignals` | Advertiser Search (Account Planning) |
 
-If a question could map to several, check all. If the table disagrees with
-the code or with what the user sees, trust the code and mention it.
+**A "meetings by seller/month/quarter" question is `teamagency`, not `meetings`.**
+The `meetings` resource's `act_sellers`/`act_trend` are YTD-only, pre-aggregated,
+and have no seller×month cross-tab — do not conclude a finer cut "doesn't
+exist" from checking only that resource. `teamagency`'s `payload.meetingActivity`
+(added 2026-09-10) is a SEPARATE field from its revenue buckets, with real
+month grain back to Jan of last year (so last quarter is always in it) and a
+dozen slicers. It does NOT reconcile against `teamagency`'s revenue numbers
+rep-by-rep (meetings credit the record owner; revenue credits the split's
+seller) — say so if asked to compare them. **It is also interned/positional,
+not rows of objects**: `rows[]` are integer arrays in a fixed column order
+(`[market, seller, month, type, tier, timeFrame, holdco, hasOpp, flag,
+signalCategory, polarity, advertiser, n]`), and every field except `hasOpp`
+and `n` is an index into a same-named sibling array (`months[]`, `sellers[]`,
+etc. — `sellers[]` entries match `teamTree.sellers[].id`). Read the full
+`note` on `teamagency_latest` before touching `rows[]` — it documents the
+encoding, the quarter-to-month mapping, and every field's exact meaning; do
+not guess the array layout from this summary.
+
+If a question could map to several resources, check all of them — don't stop
+at the first plausible one, and don't tell a user a cut "doesn't exist" until
+every resource that could plausibly hold it has actually been queried this
+turn. If the table disagrees with the code or with what the user sees, trust
+the code and mention it.
 
 **Never `SELECT payload` whole** — payloads run to several MB and overflow
 the connector. Bootstrap with the glossary and key list, then project only
@@ -155,8 +177,15 @@ safe: select only the columns you need, filter on a date or partition column,
 add a LIMIT, dry-run it first if your connector offers that, and stop and
 ask the user before running anything that would scan more than about 10 GB.
 Never write raw SQL "because it feels faster". If the user lacks access to the
-raw datasets, say that; don't look for another route to the data. Track data
-freshness privately (`MAX(_airbyte_extracted_at)`).
+raw datasets, say exactly that — a permission refusal, naming what's blocked —
+and stop there. **Never follow a permission refusal with a claim that the data
+itself is unavailable or unrecoverable.** Those are different facts: a refused
+query says nothing about whether the number could be produced another way,
+and stating it as a dead end is stating something you haven't verified. If a
+cached resource couldn't answer the question either, describe only what you
+actually checked and found (e.g. "the cache only holds year-to-date figures"),
+never "there's no way to get this" when the real blocker was permissions.
+Track data freshness privately (`MAX(_airbyte_extracted_at)`).
 
 ## Step 5 — translate before you answer
 
