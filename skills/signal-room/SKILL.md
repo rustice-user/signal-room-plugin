@@ -13,7 +13,7 @@ description: >
   resource's field glossary first; raw BigQuery is a gated last resort. Plain
   business language by default.
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
 ---
 
 # Signal Room Q&A
@@ -31,6 +31,16 @@ Everything lives in the BigQuery dataset `sfsnapshots.signalroom_plugin`,
 queried through the BigQuery connector. Two kinds of object: the `source`
 table (the live code) and, per resource, a `<resource>_latest` and a
 `<resource>_recent` view (the dashboard's cached payloads).
+
+## Step 0 — make sure BigQuery is connected
+
+Everything here runs through a BigQuery connector. If no BigQuery query tool is
+available in this conversation, do not guess or answer from memory. Say, in plain
+words: "I need the BigQuery connector to read Signal Room's data. In Claude, open
+Settings, then Connectors, find BigQuery and click Connect, signing in with your
+Seedtag Google account. Then ask me again." If the connector is connected but a
+query is refused for permissions, tell the user to ask Gabriel Rustice for access
+to the Signal Room data.
 
 ## Step 1 — classify
 
