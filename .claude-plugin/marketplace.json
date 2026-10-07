@@ -1,0 +1,21 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "seedtag-signal-room",
+  "description": "Signal Room's Claude Code plugin — answers any question about Seedtag's internal dashboard in plain business language.",
+  "owner": {
+    "name": "Seedtag Analytics"
+  },
+  "plugins": [
+    {
+      "name": "signal-room",
+      "displayName": "Signal Room",
+      "description": "Answers any question about Signal Room (Seedtag's dashboard) in plain business language — how metrics are calculated, live values and trends, different cuts, which page data lives on, and data not shown on any page — by reading the live Code.js/index.html mirror and the signalroom cache in BigQuery, falling back to raw BigQuery only as a gated last resort.",
+      "category": "analytics",
+      "source": ".",
+      "author": {
+        "name": "Seedtag Analytics"
+      },
+      "homepage": "https://github.com/rustice-user/signal-room-plugin"
+    }
+  ]
+}
